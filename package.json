@@ -1,0 +1,12 @@
+{
+  "name": "extractor-pro-v4",
+  "version": "1.0.0",
+  "description": "Herramienta de extracción de datos",
+  "main": "index.html",
+  "scripts": {
+    "start": "echo 'Proyecto listo. Abre index.html en tu navegador.'",
+    "build": "echo 'No se requiere compilación para HTML puro.'"
+  },
+  "author": "Juan Carlos Guerrero",
+  "license": "ISC"
+}

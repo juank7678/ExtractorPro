@@ -1,0 +1,2379 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extractor de Comisiones — JKPRO</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        :root {
+            --bg: #f7f6f2;
+            --surface: #ffffff;
+            --surface2: #f0efe9;
+            --surface3: #e8e7e0;
+            --border: #dddbd2;
+            --border2: #c9c7bd;
+            --text: #18180f;
+            --text2: #5a5950;
+            --text3: #9a9890;
+            --accent: #1a4a2e;
+            --accent2: #246038;
+            --accent-light: #e6f2ea;
+            --danger: #8b1a1a;
+            --danger-light: #fff0f0;
+            --warn: #7a4d00;
+            --warn-light: #fff8ec;
+            --ok: #1a4a2e;
+            --ok-light: #e6f2ea;
+            --mono: 'DM Mono', monospace;
+            --sans: 'DM Sans', sans-serif;
+            --radius: 8px;
+            --shadow: 0 1px 3px rgba(0, 0, 0, .06), 0 1px 2px rgba(0, 0, 0, .04);
+            --shadow-md: 0 4px 12px rgba(0, 0, 0, .08), 0 2px 4px rgba(0, 0, 0, .04);
+        }
+
+        body {
+            font-family: var(--sans);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            font-size: 14px;
+            line-height: 1.55
+        }
+
+        /* ── TOPBAR ── */
+        .topbar {
+            background: var(--accent);
+            color: #fff;
+            padding: 0 32px;
+            height: 52px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, .2)
+        }
+
+        .topbar-logo {
+            font-family: var(--mono);
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: .1em;
+            opacity: .95;
+            background: rgba(255, 255, 255, .12);
+            padding: 4px 10px;
+            border-radius: 4px
+        }
+
+        .topbar-sep {
+            width: 1px;
+            height: 20px;
+            background: rgba(255, 255, 255, .2)
+        }
+
+        .topbar-title {
+            font-size: 13px;
+            font-weight: 300;
+            opacity: .7;
+            letter-spacing: .01em
+        }
+
+        .topbar-version {
+            font-family: var(--mono);
+            font-size: 10px;
+            opacity: .45;
+            margin-left: auto;
+            letter-spacing: .06em
+        }
+
+        /* ── MAIN ── */
+        .main {
+            max-width: 1020px;
+            margin: 0 auto;
+            padding: 32px 24px 80px
+        }
+
+        .page-header {
+            margin-bottom: 28px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border)
+        }
+
+        .page-header h1 {
+            font-size: 21px;
+            font-weight: 600;
+            letter-spacing: -.02em;
+            margin-bottom: 3px
+        }
+
+        .page-header p {
+            font-size: 13px;
+            color: var(--text2)
+        }
+
+        /* ── UPLOAD ZONE ── */
+        .upload-zone {
+            border: 2px dashed var(--border2);
+            border-radius: var(--radius);
+            padding: 40px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all .18s;
+            background: var(--surface);
+            position: relative
+        }
+
+        .upload-zone:hover,
+        .upload-zone.drag {
+            border-color: var(--accent);
+            background: var(--accent-light)
+        }
+
+        .upload-zone input[type=file] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+            width: 100%;
+            height: 100%
+        }
+
+        .upload-icon {
+            font-size: 28px;
+            margin-bottom: 10px;
+            display: block;
+            opacity: .5
+        }
+
+        .upload-primary {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 4px
+        }
+
+        .upload-secondary {
+            font-size: 12px;
+            color: var(--text3)
+        }
+
+        .upload-formats {
+            margin-top: 14px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            justify-content: center
+        }
+
+        .fmt-tag {
+            font-family: var(--mono);
+            font-size: 10px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 2px 8px;
+            color: var(--text2)
+        }
+
+        /* ── SECTION ── */
+        .section {
+            margin-top: 24px
+        }
+
+        .section-label {
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: var(--text3);
+            margin-bottom: 10px
+        }
+
+        /* ── FILE ROWS ── */
+        .files-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 5px
+        }
+
+        .file-row {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 12px;
+            transition: border-color .15s;
+            border-left: 3px solid transparent
+        }
+
+        .file-row.ok {
+            border-left-color: #2d8a4e
+        }
+
+        .file-row.err {
+            border-left-color: var(--danger)
+        }
+
+        .file-row.processing {
+            border-left-color: #e8a020
+        }
+
+        .file-ext {
+            font-family: var(--mono);
+            font-size: 10px;
+            font-weight: 500;
+            padding: 2px 6px;
+            border-radius: 3px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            color: var(--text2);
+            flex-shrink: 0;
+            text-transform: uppercase
+        }
+
+        .file-name {
+            font-size: 13px;
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap
+        }
+
+        .file-co {
+            font-size: 11px;
+            padding: 2px 10px;
+            border-radius: 99px;
+            background: var(--accent-light);
+            color: var(--accent);
+            flex-shrink: 0;
+            font-weight: 500
+        }
+
+        .file-co.unknown {
+            background: var(--warn-light);
+            color: var(--warn)
+        }
+
+        .file-status {
+            font-size: 11px;
+            color: var(--text2);
+            flex-shrink: 0;
+            min-width: 70px;
+            text-align: right;
+            font-family: var(--mono)
+        }
+
+        .file-del {
+            color: var(--text3);
+            cursor: pointer;
+            font-size: 16px;
+            flex-shrink: 0;
+            width: 22px;
+            height: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            border: none;
+            background: none;
+            transition: all .12s
+        }
+
+        .file-del:hover {
+            background: var(--danger-light);
+            color: var(--danger)
+        }
+
+        /* ── ACTIONS ── */
+        .action-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 18px;
+            flex-wrap: wrap
+        }
+
+        .btn {
+            font-family: var(--sans);
+            font-size: 13px;
+            font-weight: 500;
+            padding: 9px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all .15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+            border-color: var(--accent)
+        }
+
+        .btn-primary:hover {
+            background: var(--accent2)
+        }
+
+        .btn-primary:disabled {
+            opacity: .4;
+            cursor: not-allowed
+        }
+
+        .btn-ghost {
+            background: transparent;
+            color: var(--text2);
+            border-color: var(--border2)
+        }
+
+        .btn-ghost:hover {
+            background: var(--surface2);
+            color: var(--text)
+        }
+
+        .btn-icon {
+            font-size: 14px
+        }
+
+        .progress-track {
+            flex: 1;
+            height: 3px;
+            background: var(--border);
+            border-radius: 99px;
+            overflow: hidden;
+            display: none;
+            min-width: 80px
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            border-radius: 99px;
+            width: 0%;
+            transition: width .3s ease
+        }
+
+        .progress-label {
+            font-size: 11px;
+            color: var(--text3);
+            font-family: var(--mono);
+            display: none
+        }
+
+        /* ── LOG ── */
+        .log-box {
+            margin-top: 14px;
+            background: #18180f;
+            border-radius: 6px;
+            padding: 12px 16px;
+            max-height: 180px;
+            overflow-y: auto;
+            display: none;
+            font-family: var(--mono);
+            font-size: 11.5px;
+            line-height: 1.75
+        }
+
+        .log-ok {
+            color: #5dbf80
+        }
+
+        .log-err {
+            color: #e06c6c
+        }
+
+        .log-info {
+            color: #666
+        }
+
+        .log-warn {
+            color: #e8a020
+        }
+
+        /* ── RESULTS ── */
+        .results-section {
+            margin-top: 32px;
+            display: none
+        }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 20px
+        }
+
+        @media(max-width:600px) {
+            .stats-row {
+                grid-template-columns: repeat(2, 1fr)
+            }
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 14px 16px;
+            box-shadow: var(--shadow)
+        }
+
+        .stat-card.accent {
+            background: var(--accent-light);
+            border-color: #b8d9c4
+        }
+
+        .stat-num {
+            font-size: 22px;
+            font-weight: 600;
+            letter-spacing: -.02em;
+            font-family: var(--mono);
+            color: var(--accent)
+        }
+
+        .stat-label {
+            font-size: 10px;
+            color: var(--text3);
+            margin-top: 3px;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            font-weight: 500
+        }
+
+        .results-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 10px
+        }
+
+        .results-title {
+            font-size: 15px;
+            font-weight: 600
+        }
+
+        .results-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap
+        }
+
+        /* ── TABLE ── */
+        .table-container {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow)
+        }
+
+        .table-scroll {
+            overflow-x: auto
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px
+        }
+
+        thead th {
+            background: var(--surface2);
+            color: var(--text2);
+            font-weight: 600;
+            font-size: 10px;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            padding: 9px 12px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+            transition: background .12s
+        }
+
+        thead th:hover {
+            background: var(--surface3)
+        }
+
+        thead th.sorted {
+            color: var(--accent);
+            background: var(--accent-light)
+        }
+
+        thead th .sort-icon {
+            opacity: .4;
+            margin-left: 4px;
+            font-size: 9px
+        }
+
+        thead th.sorted .sort-icon {
+            opacity: 1
+        }
+
+        tbody tr {
+            border-bottom: 1px solid var(--border);
+            transition: background .1s
+        }
+
+        tbody tr:last-child {
+            border-bottom: none
+        }
+
+        tbody tr:hover {
+            background: var(--surface2)
+        }
+
+        tbody td {
+            padding: 8px 12px;
+            vertical-align: middle
+        }
+
+        .td-right {
+            text-align: right
+        }
+
+        .td-mono {
+            font-family: var(--mono);
+            font-size: 11.5px
+        }
+
+        .td-pos {
+            color: var(--ok)
+        }
+
+        .td-neg {
+            color: var(--danger)
+        }
+
+        .co-pill {
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 99px;
+            background: var(--accent-light);
+            color: var(--accent);
+            font-weight: 500;
+            white-space: nowrap
+        }
+
+        .empty-state {
+            text-align: center;
+            color: var(--text3);
+            padding: 32px;
+            font-size: 13px
+        }
+
+        .table-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            font-size: 11px;
+            color: var(--text3);
+            background: var(--surface2);
+            border-top: 1px solid var(--border);
+            flex-wrap: wrap;
+            gap: 6px
+        }
+
+        /* ── FILTER BAR ── */
+        .filter-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            align-items: center
+        }
+
+        .filter-input {
+            font-family: var(--sans);
+            font-size: 12.5px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            padding: 6px 10px;
+            background: var(--surface);
+            color: var(--text);
+            outline: none;
+            transition: border-color .15s;
+            min-width: 180px
+        }
+
+        .filter-input:focus {
+            border-color: var(--accent)
+        }
+
+        .filter-select {
+            font-family: var(--sans);
+            font-size: 12px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            padding: 6px 8px;
+            background: var(--surface);
+            color: var(--text);
+            outline: none;
+            cursor: pointer
+        }
+
+        .filter-count {
+            font-size: 11px;
+            color: var(--text3);
+            font-family: var(--mono);
+            margin-left: auto
+        }
+
+        /* ── LEGEND ── */
+        .legend-wrap {
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: var(--surface2);
+            border-radius: 6px;
+            border: 1px solid var(--border)
+        }
+
+        .legend-label {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text3);
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            margin-bottom: 7px
+        }
+
+        .legend-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            color: var(--text2);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 3px 8px
+        }
+
+        .legend-item span {
+            font-family: var(--mono);
+            font-weight: 500;
+            color: var(--accent);
+            font-size: 10px
+        }
+
+        /* ── SUMMARY TOTALS ── */
+        .totals-row {
+            background: var(--accent-light);
+            border-top: 2px solid #b8d9c4;
+            font-weight: 600
+        }
+
+        .totals-row td {
+            padding: 8px 12px;
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--accent)
+        }
+
+        /* ── EXPORT OPTIONS ── */
+        .export-menu {
+            position: relative;
+            display: inline-flex
+        }
+
+        .export-dropdown {
+            position: absolute;
+            top: calc(100% + 4px);
+            right: 0;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            box-shadow: var(--shadow-md);
+            z-index: 50;
+            min-width: 180px;
+            overflow: hidden;
+            display: none
+        }
+
+        .export-dropdown.open {
+            display: block
+        }
+
+        .export-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 14px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background .12s;
+            border: none;
+            background: none;
+            width: 100%;
+            color: var(--text);
+            font-family: var(--sans)
+        }
+
+        .export-option:hover {
+            background: var(--surface2)
+        }
+
+        .export-option-icon {
+            font-size: 14px;
+            width: 16px;
+            text-align: center
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="topbar">
+        <span class="topbar-logo">JKPRO</span>
+        <div class="topbar-sep"></div>
+        <span class="topbar-title">Extractor de Comisiones</span>
+        <span class="topbar-version">v2.0</span>
+    </div>
+
+    <div class="main">
+        <div class="page-header">
+            <h1>Extracto de Comisiones</h1>
+            <p>Carga los archivos de planillas de las aseguradoras para extraer y consolidar las comisiones.</p>
+        </div>
+
+        <!-- Drop zone -->
+        <div class="upload-zone" id="dropZone">
+            <input type="file" id="fileInput" multiple accept=".pdf,.xlsx,.xls,.csv">
+            <span class="upload-icon">⬆</span>
+            <div class="upload-primary">Arrastra los archivos aquí o haz clic para seleccionar</div>
+            <div class="upload-secondary">Soporta múltiples archivos simultáneamente</div>
+            <div class="upload-formats">
+                <span class="fmt-tag">ALLIANZ</span><span class="fmt-tag">BBVA</span><span
+                    class="fmt-tag">BOLÍVAR</span>
+                <span class="fmt-tag">EQUIDAD</span><span class="fmt-tag">HDI</span><span class="fmt-tag">MAPFRE</span>
+                <span class="fmt-tag">MUNDIAL</span><span class="fmt-tag">PREVISORA</span><span
+                    class="fmt-tag">QUÁLITAS</span>
+                <span class="fmt-tag">SBS</span><span class="fmt-tag">SOLIDARIA</span><span class="fmt-tag">SURA</span>
+                <span class="fmt-tag">ESTADO</span><span class="fmt-tag">ZURICH</span>
+            </div>
+        </div>
+
+        <!-- File list -->
+        <div class="section" id="filesSection" style="display:none">
+            <div class="section-label">Archivos cargados</div>
+            <div class="files-grid" id="filesList"></div>
+        </div>
+
+        <!-- Action bar -->
+        <div class="action-bar">
+            <button class="btn btn-primary" id="processBtn" disabled>
+                <span class="btn-icon">⚡</span> Procesar archivos
+            </button>
+            <button class="btn btn-ghost" id="clearBtn" style="display:none">Limpiar</button>
+            <div class="progress-track" id="progressTrack">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <span class="progress-label" id="progressLabel"></span>
+        </div>
+
+        <!-- Log -->
+        <div class="log-box" id="logBox"></div>
+
+        <!-- Results -->
+        <div class="results-section" id="resultsSection">
+
+            <div class="stats-row">
+                <div class="stat-card accent">
+                    <div class="stat-num" id="statComision">$0</div>
+                    <div class="stat-label">Total comisiones</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-num" id="statRegistros">0</div>
+                    <div class="stat-label">Registros</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-num" id="statCompanias">0</div>
+                    <div class="stat-label">Compañías</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-num" id="statPolizas">0</div>
+                    <div class="stat-label">Pólizas únicas</div>
+                </div>
+            </div>
+
+            <div class="legend-wrap">
+                <div class="legend-label">Distribución por compañía</div>
+                <div class="legend-items" id="companyLegend"></div>
+            </div>
+
+            <div class="section" style="margin-top:24px">
+                <div class="results-header">
+                    <span class="results-title">Vista previa</span>
+                    <div class="results-actions">
+                        <div class="export-menu" id="exportMenu">
+                            <button class="btn btn-primary" id="downloadBtn" onclick="toggleExportMenu()">
+                                <span class="btn-icon">↓</span> Exportar
+                            </button>
+                            <div class="export-dropdown" id="exportDropdown">
+                                <button class="export-option" onclick="exportAction('csv-all')"><span
+                                        class="export-option-icon">📄</span>CSV único consolidado</button>
+                                <button class="export-option" onclick="exportAction('csv-split')"><span
+                                        class="export-option-icon">📂</span>CSV por compañía</button>
+                                <button class="export-option" onclick="exportAction('xlsx-all')"><span
+                                        class="export-option-icon">📊</span>Excel único (.xlsx)</button>
+                                <button class="export-option" onclick="exportAction('xlsx-split')"><span
+                                        class="export-option-icon">📑</span>Excel por compañía (.xlsx)</button>
+                            </div>
+                        </div>
+                        <button class="btn btn-ghost" id="copyBtn">Copiar CSV</button>
+                    </div>
+                </div>
+
+                <div class="filter-bar">
+                    <input class="filter-input" id="filterText" placeholder="Buscar tomador, póliza…"
+                        oninput="applyFilter()">
+                    <select class="filter-select" id="filterCompany" onchange="applyFilter()">
+                        <option value="">Todas las compañías</option>
+                    </select>
+                    <select class="filter-select" id="filterSign" onchange="applyFilter()">
+                        <option value="">Todos</option>
+                        <option value="pos">Solo positivos</option>
+                        <option value="neg">Solo negativos (extornos)</option>
+                    </select>
+                    <span class="filter-count" id="filterCount"></span>
+                </div>
+
+                <div class="table-container">
+                    <div class="table-scroll">
+                        <table id="previewTable">
+                            <thead>
+                                <tr>
+                                    <th onclick="sortTable('compania')">Compañía <span class="sort-icon">↕</span></th>
+                                    <th onclick="sortTable('ramo')">Ramo <span class="sort-icon">↕</span></th>
+                                    <th onclick="sortTable('poliza')" class="td-right">Póliza <span
+                                            class="sort-icon">↕</span></th>
+                                    <th onclick="sortTable('documento')">Doc/Recibo <span class="sort-icon">↕</span>
+                                    </th>
+                                    <th onclick="sortTable('fecha')">Fecha <span class="sort-icon">↕</span></th>
+                                    <th onclick="sortTable('tomador')">Tomador <span class="sort-icon">↕</span></th>
+                                    <th onclick="sortTable('valorPrima')" class="td-right">Valor Prima <span
+                                            class="sort-icon">↕</span></th>
+                                    <th onclick="sortTable('pctComision')" class="td-right">% Com. <span
+                                            class="sort-icon">↕</span></th>
+                                    <th onclick="sortTable('valorComision')" class="td-right">Comisión <span
+                                            class="sort-icon">↕</span></th>
+                                </tr>
+                            </thead>
+                            <tbody id="previewBody"></tbody>
+                            <tfoot id="tableFooterTotals"></tfoot>
+                        </table>
+                    </div>
+                    <div class="table-footer">
+                        <span id="tableFooter"></span>
+                        <span style="color:var(--text3);font-size:10px">Haz clic en los encabezados para ordenar</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // ─── State ────────────────────────────────────────────────────────────────────
+        let filesData = [];
+        let allResults = [];
+        let filteredResults = [];
+        let sortState = { col: null, dir: 1 };
+
+        // ─── Helpers ──────────────────────────────────────────────────────────────────
+        function parseNum(v) {
+            if (v === null || v === undefined || v === '') return 0;
+            const s = String(v).trim()
+                .replace(/\s/g, '')
+                .replace(/\.(?=\d{3}(?:[.,]|$))/g, '') // strip thousands dots
+                .replace(/,/g, '.');                     // comma → decimal
+            return parseFloat(s) || 0;
+        }
+
+        function fmtPct(n) {
+            if (!n && n !== 0) return '';
+            const r = Math.round(n * 10) / 10;
+            const s = String(r);
+            // Only strip trailing zeros AFTER the decimal point — never strip integer digits
+            if (s.includes('.')) return s.replace(/0+$/, '').replace(/\.$/, '');
+            return s;
+        }
+
+        function fmtNum(n) {
+            if (!n && n !== 0) return '';
+            return new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(n);
+        }
+
+        function fmtCurrency(n) {
+            if (!n && n !== 0) return '$0';
+            return '$' + new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(n);
+        }
+
+        function fmtDate(d) {
+            if (!d) return '';
+            if (d instanceof Date) {
+                return d.toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            }
+            // String normalization: handle "2026-03-06 00:00:00", "06/03/2026", "20260306"
+            const s = String(d).trim();
+            const m1 = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (m1) return `${m1[3]}/${m1[2]}/${m1[1]}`;
+            const m2 = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+            if (m2) return s.slice(0, 10);
+            const m3 = s.match(/^(\d{8})$/);
+            if (m3) return `${s.slice(6, 8)}/${s.slice(4, 6)}/${s.slice(0, 4)}`;
+            return s.slice(0, 10);
+        }
+
+        function cleanPoliza(raw) {
+            if (!raw) return '';
+            const s = String(raw).trim().replace(/\.0+$/, '');
+            return s.replace(/^0+(?=\d)/, '');
+        }
+
+        function log(msg, type = 'info') {
+            const box = document.getElementById('logBox');
+            box.style.display = 'block';
+            const d = document.createElement('div');
+            d.className = 'log-' + type;
+            const ts = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            d.textContent = `[${ts}] ${msg}`;
+            box.appendChild(d);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // ─── Company registry ─────────────────────────────────────────────────────────
+        const COMPANIES = {
+            allianz: {
+                detect: n => /allianz/i.test(n),
+                label: 'Allianz',
+                formats: ['pdf'],
+                extract: extractAllianz
+            },
+            bbva: {
+                detect: n => /bbva/i.test(n),
+                label: 'BBVA',
+                formats: ['xlsx'],
+                extract: extractBBVA
+            },
+            bolivar: {
+                detect: n => /bolivar/i.test(n),
+                label: 'Bolívar',
+                formats: ['xlsx'],
+                extract: extractBolivar
+            },
+            equidad: {
+                detect: n => /equidad/i.test(n),
+                label: 'La Equidad',
+                formats: ['pdf'],
+                extract: extractEquidad
+            },
+            hdi: {
+                detect: n => /\bhdi\b/i.test(n),
+                label: 'HDI',
+                formats: ['xlsx'],
+                extract: extractHDI
+            },
+            mapfre_gen: {
+                detect: n => /mapfr.*gen|mapfrfe/i.test(n),
+                label: 'MAPFRE Generales',
+                formats: ['xls'],
+                extract: extractMAPFREGenerales
+            },
+            mapfre: {
+                detect: n => /mapfr/i.test(n),
+                label: 'MAPFRE',
+                formats: ['xls'],
+                extract: extractMAPFRE
+            },
+            mundial: {
+                detect: n => /mundial/i.test(n),
+                label: 'Mundial',
+                formats: ['xlsx'],
+                extract: extractMundial
+            },
+            previsora: {
+                detect: n => /previsora/i.test(n),
+                label: 'Previsora',
+                formats: ['pdf'],
+                extract: extractPrevisora
+            },
+            qualitas: {
+                detect: n => /qualitas|qu[aá]litas/i.test(n),
+                label: 'Quálitas',
+                formats: ['xls'],
+                extract: extractQualitas
+            },
+            sbs: {
+                detect: n => /\bsbs\b/i.test(n),
+                label: 'SBS',
+                formats: ['xls'],
+                extract: extractSBS
+            },
+            solidaria: {
+                detect: n => /solidaria/i.test(n),
+                label: 'Solidaria',
+                formats: ['xlsx'],
+                extract: extractSolidaria
+            },
+            sura: {
+                detect: n => /sura/i.test(n),
+                label: 'Sura',
+                formats: ['xls'],
+                extract: extractSura
+            },
+            estado: {
+                detect: n => /estado/i.test(n),
+                label: 'Seguros del Estado',
+                formats: ['pdf'],
+                extract: extractEstado
+            },
+            zurich: {
+                detect: n => /zurich|z[uú]rich/i.test(n),
+                label: 'Zürich',
+                formats: ['xlsx'],
+                extract: extractZurich
+            }
+        };
+
+        function detectCompany(filename) {
+            // Order matters: more specific first (mapfre_gen before mapfre)
+            const ordered = ['allianz', 'bbva', 'bolivar', 'equidad', 'hdi', 'mapfre_gen', 'mapfre',
+                'mundial', 'previsora', 'qualitas', 'sbs', 'solidaria', 'sura', 'estado', 'zurich'];
+            for (const key of ordered) {
+                if (COMPANIES[key].detect(filename)) return { key, ...COMPANIES[key] };
+            }
+            return null;
+        }
+
+        // ─── XLSX helpers ─────────────────────────────────────────────────────────────
+        function findHeaderRow(data, keywords, maxScan = 30) {
+            for (let i = 0; i < Math.min(data.length, maxScan); i++) {
+                const joined = Object.values(data[i] || {}).map(v => String(v || '')).join(' ');
+                if (keywords.some(kw => new RegExp(kw, 'i').test(joined))) return i;
+            }
+            return -1;
+        }
+
+        function makeColFinder(hdrs) {
+            return (...kws) => hdrs.findIndex(h => kws.some(kw => new RegExp(kw, 'i').test(String(h || ''))));
+        }
+
+        // ─── EXTRACTORS ───────────────────────────────────────────────────────────────
+
+        // ── ALLIANZ (PDF text) ──
+        function extractAllianz(text) {
+            const rows = [];
+            const lines = text.split('\n');
+            let active = false;
+            const RAMOS = /^(Auto Ind|Auto Pesado|Auto Liviano|Allianz Care|Allianz Gold Plus|Allianz Gold|Allianz Hogar|Vida ActuAll Digital|Vida Deudores|Hogar Deudores|Vida ideal|VIDA INVERS\. PIVI|Acc\. Personales|Neg\.Empresarial)\b/i;
+            for (const raw of lines) {
+                const l = raw.trim();
+                if (/BANCARIOS|F[ÍI]SICOS/.test(l)) { active = true; continue; }
+                if (/^Total F[ÍI]sicos|^Total Bancarios|TOTALES|^Total$/.test(l)) { active = false; continue; }
+                if (!active) continue;
+                // Póliza(14d) Recibo Venc Emi.F.Cobr [Ramo] Tomador P.Neta Comision Impuestos T.Recibo
+                const m = l.match(/^(\d{14,})\s+(\d{5,})\s+\S+\s+\S+\s+(?:\d{2}-\d{4}\s+)?(.+?)\s{2,}([\d.,]+)\s+([\d.,]+)\s+[-\d.,]+\s+[\d.,]+/);
+                if (!m) continue;
+                const pNeta = parseNum(m[4]);
+                const comision = parseNum(m[5]);
+                if (!pNeta && !comision) continue;
+                let campo = m[3].trim().replace(/^\d{2}-\d{4}\s*/, '');
+                let ramo = '', tomador = campo;
+                const ramoMatch = campo.match(RAMOS);
+                if (ramoMatch) { ramo = ramoMatch[0].trim(); tomador = campo.slice(ramo.length).trim(); }
+                tomador = tomador.replace(/^\d{2}-\d{4}\s*/, '').trim();
+                if (!tomador || tomador.length < 2) continue;
+                // Póliza: remover los últimos 5 dígitos (serie interna) → queda el número real
+                const polizaFull = String(m[1]);
+                const poliza = cleanPoliza(polizaFull.slice(0, -5));
+                rows.push({
+                    ramo, poliza, documento: cleanPoliza(m[2]), cuota: '', plan: '', tomador, fecha: '',
+                    valorPrima: pNeta, pctComision: pNeta ? fmtPct((comision / pNeta) * 100) : '', valorComision: comision
+                });
+            }
+            return rows;
+        }
+
+        // ── BBVA (XLSX) ── structure: row2=header, data from row3
+        // Cols: Poliza[6] Documento[7] Tomador[8] FechaInicio[10] Monto Base[15] Porcentaje[16] Monto Operacion[20]
+        function extractBBVA(data) {
+            const rows = [];
+            if (!data || !data.length) return rows;
+            // Find header row (row with 'Poliza' and 'Porcentaje')
+            let hdrIdx = findHeaderRow(data, ['Poliza', 'Porcentaje'], 5);
+            if (hdrIdx < 0) hdrIdx = 0; // fallback: row 0 might already be data if no header found
+            // But BBVA has header at row 2 (index 2 in 0-based sheet_to_json)
+            const hdrs = Object.values(data[hdrIdx] || {}).map(v => String(v || ''));
+            const F = makeColFinder(hdrs);
+            const iPoliza = F('Poliza', 'Póliza');
+            const iDoc = F('Documento', 'Recibo');
+            const iTomador = F('Tomador', 'Asegurado', 'Nombre');
+            const iRamo = F('Ramo', 'Producto', 'Clase de Regimen');
+            const iFecha = F('Fecha Inicio', 'Fecha');
+            const iPrima = F('Monto Base', 'ObligPrima', 'Prima');
+            const iPct = F('Porcentaje');
+            const iCom = F('Monto Operacion', 'Monto Total', 'Comision');
+
+            // Use fixed positions as confirmed fallbacks from real file
+            const C_POL = iPoliza >= 0 ? iPoliza : 6;
+            const C_DOC = iDoc >= 0 ? iDoc : 7;
+            const C_TOM = iTomador >= 0 ? iTomador : 8;
+            const C_FECHA = iFecha >= 0 ? iFecha : 10;
+            const C_PRIMA = iPrima >= 0 ? iPrima : 15;
+            const C_PCT = iPct >= 0 ? iPct : 16;
+            const C_COM = iCom >= 0 ? iCom : 20;
+
+            for (let i = hdrIdx + 1; i < data.length; i++) {
+                const rawRow = Object.values(data[i] || {});
+                const v = rawRow.map(x => String(x || '').trim());
+                const polizaRaw = v[C_POL] || '';
+                if (!polizaRaw || !/\d{6,}/.test(polizaRaw)) continue;
+                if (/Total|Ramo|Tomador/i.test(polizaRaw)) continue;
+                const prima = parseNum(rawRow[C_PRIMA]);
+                const comision = parseNum(rawRow[C_COM]);
+                const pct = parseNum(rawRow[C_PCT]);
+                if (!prima && !comision) continue;
+                rows.push({
+                    ramo: '',
+                    poliza: cleanPoliza(polizaRaw),
+                    documento: cleanPoliza(v[C_DOC] || ''),
+                    cuota: '', plan: '',
+                    tomador: v[C_TOM] || '',
+                    fecha: fmtDate(rawRow[C_FECHA]),
+                    valorPrima: prima,
+                    pctComision: pct ? fmtPct(pct) : (prima && comision ? fmtPct((comision / prima) * 100) : ''),
+                    valorComision: comision
+                });
+            }
+            return rows;
+        }
+
+        // ── BOLÍVAR (XLSX) ──
+        // Cols confirmed: [6]=No.Negocio(poliza), [7]=Nombre Cliente, [4]=Ramo, [8]=Factura(cuota)
+        // [11]=Fecha Recaudo, [12]=Valor Recaudo(→ Valor Prima), [13]=Valor Comisión
+        // % Comision = (Valor Recaudo / Valor Comisión) * 100
+        function extractBolivar(data) {
+            const rows = [];
+            if (!data || !data.length) return rows;
+            const hdrs = Object.keys(data[0] || {});
+            const F = makeColFinder(hdrs);
+            const iNeg = F('No\\.? Negocio', 'Negocio', 'Poliza', 'Póliza');
+            const iNom = F('Nombre Cliente', 'Nombre', 'Tomador');
+            const iRamo = F('Ramo', 'Descripci');
+            const iRec = F('Valor Recaudo', 'Recaudo', 'Prima');
+            const iCom = F('Valor Comisi', 'Comisi');
+            const iFecha = F('Fecha Recaudo', 'Fecha');
+            const iFac = F('Factura', 'Cuota');
+
+            const C_NEG = iNeg >= 0 ? iNeg : 6;
+            const C_NOM = iNom >= 0 ? iNom : 7;
+            const C_RAMO = iRamo >= 0 ? iRamo : 4;
+            const C_REC = iRec >= 0 ? iRec : 12;
+            const C_COM = iCom >= 0 ? iCom : 13;
+            const C_FECHA = iFecha >= 0 ? iFecha : 11;
+            const C_FAC = iFac >= 0 ? iFac : 8;
+
+            for (let i = 0; i < data.length; i++) {
+                const v = Object.values(data[i] || {});
+                const polizaRaw = String(v[C_NEG] || '').trim();
+                if (!polizaRaw || !/\d{8,}/.test(polizaRaw)) continue;
+                if (/Nombre|Negocio|Total|Cliente/i.test(polizaRaw)) continue;
+                const recaudo = parseNum(v[C_REC]);
+                const comision = parseNum(v[C_COM]);
+                if (!recaudo && !comision) continue;
+                // % = (Valor Recaudo / Valor Comisión) * 100
+                const pct = (recaudo && comision) ? (comision / recaudo) * 100 : 0;
+                rows.push({
+                    ramo: String(v[C_RAMO] || ''),
+                    poliza: cleanPoliza(polizaRaw),
+                    documento: String(v[C_FAC] || ''),
+                    cuota: String(v[9] || ''), plan: '',
+                    tomador: String(v[C_NOM] || ''),
+                    fecha: fmtDate(v[C_FECHA]),
+                    valorPrima: recaudo,      // Valor Recaudo → Valor Prima
+                    pctComision: pct ? fmtPct(pct) : '',
+                    valorComision: comision
+                });
+            }
+            return rows;
+        }
+
+        // ── LA EQUIDAD (PDF text) ──
+        // Layout per line: AA######(poliza) AA######(cert) [dates] [NIT] [NAME] [%] [Prima] [Recaudo] [Factura] [VlrComision] [Abono] [Saldo] [Impuestos]
+        // User confirms: Recaudo and VlrComision columns are shifted right (extra column before them)
+        // % Comision = (VlrComision / Recaudo) * 100; round: if dec=.5 keep, dec>5 ceil, dec<5 floor
+        function extractEquidad(text) {
+            const rows = [];
+            const lines = text.split('\n');
+            for (const l of lines) {
+                const lt = l.trim();
+                if (!lt) continue;
+                let polizaRaw = '', certRaw = '', afterCodes = '';
+                const mCodes = lt.match(/(AA\d{6,})\s+(AA\d{6,})/);
+                if (mCodes) {
+                    polizaRaw = mCodes[1]; certRaw = mCodes[2];
+                    afterCodes = lt.slice(lt.indexOf(certRaw) + certRaw.length);
+                } else {
+                    const mNums = lt.match(/(\d{6,})\s+(\d{6,})/);
+                    if (!mNums) continue;
+                    polizaRaw = mNums[1]; certRaw = mNums[2];
+                    afterCodes = lt.slice(lt.indexOf(mNums[0]) + mNums[0].length);
+                }
+                // Extract all numbers from the rest of the line
+                const numRe = /-?\d[\d.,]*/g;
+                const nums = [];
+                let nm;
+                while ((nm = numRe.exec(afterCodes)) !== null) {
+                    // Normalize Colombian number: remove thousands dots, replace comma with dot
+                    const cleaned = nm[0].replace(/\./g, '').replace(',', '.');
+                    const n = parseFloat(cleaned);
+                    if (!isNaN(n)) nums.push(n);
+                }
+                if (nums.length < 4) continue;
+                const L = nums.length;
+                // Column layout from right (confirmed by user: Recaudo and VlrComision shifted right):
+                // [..., %, Prima, Recaudo, Factura, VlrComision, Abono, Saldo, Impuestos]
+                // nums[L-1] = Impuestos
+                // nums[L-2] = Saldo
+                // nums[L-3] = Abono
+                // nums[L-4] = VlrComision  ← user confirms shifted right = one position further right
+                // nums[L-5] = Factura
+                // nums[L-6] = Recaudo      ← user confirms shifted right
+                // nums[L-7] = Prima
+                const vlrComision = L >= 4 ? nums[L - 4] : 0;
+                const recaudo = L >= 6 ? Math.abs(nums[L - 6]) : 0;
+                // % Comision: (VlrComision / Recaudo) * 100, with special rounding:
+                // dec == 0.5 → keep .5, dec > 0.5 → ceil, dec < 0.5 → floor
+                function pctEquidad(com, rec) {
+                    if (!rec) return 0;
+                    const raw = (com / rec) * 100;
+                    const floor = Math.floor(raw);
+                    const dec = raw - floor;
+                    if (Math.abs(dec - 0.5) < 0.001) return floor + 0.5;
+                    if (dec > 0.5) return Math.ceil(raw);
+                    return floor;
+                }
+                const pct = pctEquidad(Math.abs(vlrComision), recaudo);
+                // Tomador: text between NIT (9+ digits) and first number after
+                const tomadorMatch = afterCodes.match(/\d{9,}\s+([A-ZÁÉÍÓÚÑA-Za-záéíóúñ\s]+?)(?=\s+\d)/);
+                const tomador = tomadorMatch ? tomadorMatch[1].trim() : '';
+                if (!recaudo && !vlrComision) continue;
+                // Poliza/Cert: strip AA prefix and leading zeros
+                const poliza = polizaRaw.replace(/^[A-Za-z]+0*/, '').replace(/^0+(?=\d)/, '') || polizaRaw;
+                const cert = certRaw.replace(/^[A-Za-z]+0*/, '').replace(/^0+(?=\d)/, '') || certRaw;
+                rows.push({
+                    ramo: '', poliza, documento: cert, cuota: '', plan: '', tomador, fecha: '',
+                    valorPrima: recaudo,
+                    pctComision: pct ? String(pct) : '',
+                    valorComision: vlrComision
+                });
+            }
+            return rows;
+        }
+
+        // ── HDI (XLSX) ──
+        // Confirmed layout: hdr row has CIUDAD[0] POLIZA[1] CERTIFI.[2] DOCUMENTO[3] FECHA RECAUDO[4]
+        //   PORC. PART[5] PORC. COMISI[6] VALOR RECAUDO[7] VALOR COMISION[8] CUPON[9] NOMBRE TOMADOR[10]
+        // Rows with col[3]="Total Ramo" or col[3]="Total Sucursal" must be skipped
+        // Blank interleaved rows (POLIZA blank but other cols have data) are skipped by poliza check
+        function extractHDI(data) {
+            const rows = [];
+            if (!data || !data.length) return rows;
+            const hdrIdx = findHeaderRow(data, ['POLIZA|PÓLIZA', 'VALOR RECAUDO|RECAUDO'], 20);
+            if (hdrIdx < 0) return rows;
+            const hdrs = Object.values(data[hdrIdx]).map(v => String(v || '').trim());
+            const F = makeColFinder(hdrs);
+            const iPoliza = F('POLIZA', 'PÓLIZA') >= 0 ? F('POLIZA', 'PÓLIZA') : 1;
+            const iDoc = F('DOCUMENTO', 'DOC') >= 0 ? F('DOCUMENTO', 'DOC') : 3;
+            const iFecha = F('FECHA', 'DATE') >= 0 ? F('FECHA', 'DATE') : 4;
+            const iPct = F('PORC.*COMIS', '% COMIS') >= 0 ? F('PORC.*COMIS', '% COMIS') : 6;
+            const iPrima = F('VALOR RECAUDO', 'RECAUDO') >= 0 ? F('VALOR RECAUDO', 'RECAUDO') : 7;
+            const iCom = F('VALOR COMISION', 'COMISION') >= 0 ? F('VALOR COMISION', 'COMISION') : 8;
+            const iTomador = F('NOMBRE TOMADOR', 'TOMADOR') >= 0 ? F('NOMBRE TOMADOR', 'TOMADOR') : 10;
+
+            for (let i = hdrIdx + 1; i < data.length; i++) {
+                const v = Object.values(data[i] || {}).map(x => String(x || '').trim());
+                // Skip Total rows, summary rows
+                const col3 = v[3] || '';
+                if (/Total Ramo|Total Sucursal|Valor de Recaudo/i.test(col3)) continue;
+                const poliza = v[iPoliza] || '';
+                if (!poliza || !/\d{4,}/.test(poliza)) continue;
+                const prima = parseNum(v[iPrima]);
+                const comision = parseNum(v[iCom]);
+                if (!prima && !comision) continue;
+                const pct = parseNum(v[iPct]);
+                rows.push({
+                    ramo: '',
+                    poliza: cleanPoliza(poliza),
+                    documento: cleanPoliza(v[iDoc] || ''),
+                    cuota: '', plan: '',
+                    tomador: v[iTomador] || '',
+                    fecha: fmtDate(v[iFecha] || ''),
+                    valorPrima: prima,
+                    pctComision: pct ? fmtPct(pct) : (prima ? fmtPct(Math.abs(comision / prima) * 100) : ''),
+                    valorComision: comision
+                });
+            }
+            return rows;
+        }
+
+        // ── MAPFRE Vida (XLS) — Tomador Ramo Num.Poliza Transac Fec Concepto %Com PrimaRec ImpComis ──
+        function extractMAPFRE(data) {
+            const rows = [];
+            if (!data || !data.length) return rows;
+            // Row 0 is header
+            const hdrs = Object.values(data[0] || {}).map(v => String(v || '').trim().toUpperCase());
+            const F = makeColFinder(hdrs);
+            const iTom = F('TOMADOR', 'NOMBRE', 'CLIENTE');
+            const iRamo = F('RAMO', 'PRODUCTO');
+            const iPol = F('NUM.*P[OÓ]LIZA', 'P[OÓ]LIZA');
+            const iDoc = F('NUM TRANSAC', 'TRANSAC', 'DOCUMENTO', 'RECIBO');
+            const iFecha = F('FEC\\.? LIQUI', 'FECHA');
+            const iPct = F('%\\s*COMIS');
+            const iPrima = F('PRIMA REC', 'PRIMA');
+            const iCom = F('IMP\\.? COMIS', 'COMISI[OÓ]N');
+
+            for (let i = 1; i < data.length; i++) {
+                const rawRow = Object.values(data[i] || {});
+                const v = rawRow.map(x => String(x || '').trim());
+                const polizaRaw = iPol >= 0 ? v[iPol] : v[2];
+                if (!polizaRaw || !/\d{5,}/.test(polizaRaw)) continue;
+                // Skip totals, saldo anterior, orden de pago
+                const concepto = String(rawRow[5] || '').toLowerCase();
+                if (/saldo anterior|orden de pago|total/i.test(concepto)) continue;
+                const prima = parseNum(rawRow[iPrima >= 0 ? iPrima : 7]);
+                const comision = parseNum(rawRow[iCom >= 0 ? iCom : 8]);
+                if (!prima && !comision) continue;
+                const pctRaw = String(rawRow[iPct >= 0 ? iPct : 6] || '').replace(',', '.');
+                const pct = parseFloat(pctRaw) || (prima && comision ? (comision / prima) * 100 : 0);
+                rows.push({
+                    ramo: v[iRamo >= 0 ? iRamo : 1] || '',
+                    poliza: cleanPoliza(polizaRaw),
+                    documento: cleanPoliza(v[iDoc >= 0 ? iDoc : 3] || ''),
+                    cuota: '', plan: '',
+                    tomador: v[iTom >= 0 ? iTom : 0] || '',
+                    fecha: fmtDate(v[iFecha >= 0 ? iFecha : 4]),
+                    valorPrima: prima,
+                    pctComision: fmtPct(pct),
+                    valorComision: comision
+                });
+            }
+            return rows;
+        }
+
+        // ── MAPFRE Generales (XLS) — Fecha Nro.Poliza Concepto Recibo PrimaNeta VlrBruto ──
+        function extractMAPFREGenerales(data) {
+            const rows = [];
+            if (!data || !data.length) return rows;
+            const hdrs = Object.values(data[0] || {}).map(v => String(v || '').trim().toUpperCase());
+            const F = makeColFinder(hdrs);
+            const iFecha = F('FECHA');
+            const iPol = F('NRO.*P[OÓ]LIZA', 'P[OÓ]LIZA');
+            const iRec = F('RECIBO', 'DOCUMENTO');
+            const iPrima = F('PRIMA NETA', 'PRIMA');
+            const iBruto = F('VLR.*BRUTO', 'BRUTO', 'COMISION');
+
+            for (let i = 1; i < data.length; i++) {
+                const rawRow = Object.values(data[i] || {});
+                const v = rawRow.map(x => String(x || '').trim());
+                const polizaRaw = v[iPol >= 0 ? iPol : 1] || '';
+                if (!/\d{8,}/.test(polizaRaw)) continue;
+                if (/Total|Concepto/i.test(polizaRaw)) continue;
+                const prima = parseNum(rawRow[iPrima >= 0 ? iPrima : 4]);
+                const comision = parseNum(rawRow[iBruto >= 0 ? iBruto : 5]);
+                if (!prima && !comision) continue;
+                const pct = prima && comision ? (comision / prima) * 100 : 0;
+                rows.push({
+                    ramo: 'GENERALES',
+                    poliza: cleanPoliza(polizaRaw),
+                    documento: cleanPoliza(v[iRec >= 0 ? iRec : 3] || ''),
+                    cuota: '', plan: '', tomador: '',
+                    fecha: fmtDate(v[iFecha >= 0 ? iFecha : 0]),
+                    valorPrima: prima,
+                    pctComision: fmtPct(pct),
+                    valorComision: comision
+                });
+            }
+            return rows;
+        }
+
+        // ── MUNDIAL (XLSX) — sheet "Detalle Extracto" ──
+        // Confirmed cols: [0]Sucursal [1]Fecha Recaudo [2]Transaccion [3]Ramo [4]Poliza
+        // [6]Certificado [8]Doc.Tomador [9]Nombre Tomador [10]Prima Base [11]Prima Recaudada
+        // [12]% Comision [13]Valor Comision
+        function extractMundial(data) {
+            const rows = [];
+            if (!data || !data.length) return rows;
+            const hdrIdx = findHeaderRow(data, ['Poliza', 'Nombre Tomador', 'Valor Comision'], 10);
+            if (hdrIdx < 0) return rows;
+            const hdrs = Object.values(data[hdrIdx]).map(v => String(v || ''));
+            const F = makeColFinder(hdrs);
+            // Dynamic with confirmed fixed-position fallbacks
+            const C_POL = F('Poliza', 'Póliza') >= 0 ? F('Poliza', 'Póliza') : 4;
+            const C_RAMO = F('Ramo') >= 0 ? F('Ramo') : 3;
+            const C_TOM = F('Nombre Tomador', 'Tomador') >= 0 ? F('Nombre Tomador', 'Tomador') : 9;
+            const C_DOC = F('Transaccion', 'Transacción') >= 0 ? F('Transaccion', 'Transacción') : 2;
+            const C_CERT = F('Certificado') >= 0 ? F('Certificado') : 6;
+            const C_FECHA = F('Fecha Recaudo', 'Fecha') >= 0 ? F('Fecha Recaudo', 'Fecha') : 1;
+            const C_PCT = F('% Comision', 'Porcentaje') >= 0 ? F('% Comision', 'Porcentaje') : 12;
+            const C_PRIMA = F('Prima Recaudada', 'Prima Base') >= 0 ? F('Prima Recaudada', 'Prima Base') : 11;
+            const C_COM = F('Valor Comision', 'Comisi[oó]n') >= 0 ? F('Valor Comision', 'Comisi[oó]n') : 13;
+
+            for (let i = hdrIdx + 1; i < data.length; i++) {
+                const rawRow = Object.values(data[i] || {});
+                const v = rawRow.map(x => String(x || '').trim());
+                const polizaRaw = v[C_POL] || '';
+                if (!polizaRaw || !/\d{6,}/.test(polizaRaw)) continue;
+                if (/Total|Concepto|Sucursal/i.test(polizaRaw)) continue;
+                const prima = parseNum(rawRow[C_PRIMA]);
+                const comision = parseNum(rawRow[C_COM]);
+                if (!prima && !comision) continue;
+                const pct = parseNum(rawRow[C_PCT]);
+                rows.push({
+                    ramo: v[C_RAMO] || '',
+                    poliza: cleanPoliza(polizaRaw),
+                    documento: cleanPoliza(v[C_DOC] || ''),
+                    cuota: cleanPoliza(v[C_CERT] || ''), plan: '',
+                    tomador: v[C_TOM] || '',
+                    fecha: fmtDate(rawRow[C_FECHA]),
+                    valorPrima: prima,
+                    pctComision: pct ? fmtPct(pct) : (prima ? fmtPct((comision / prima) * 100) : ''),
+                    valorComision: comision
+                });
+            }
+            return rows;
+        }
+
+        // ── PREVISORA (PDF columnar) — uses readPDFColumnar ──
+        // Confirmed X positions from pdfplumber analysis:
+        //   x=14:  Día
+        //   x=26:  Código/Transaccion (the policy-group code, e.g. 1003192870) → Documento
+        //   x=50:  Póliza (on sub-line RC/RT/Póliza/End) → Poliza
+        //   x=100: Código-Asegurado (NIT+Name concatenated, e.g. "22270986EDIFICIO DE USO MIXTO")
+        //   x=131+: Name continuation lines (VICENZA PROPIEDAD, DAVID, etc.)
+        //   x=263-280: Prima Cobrada value  ($ sign at x=245)
+        //   x=324: Pje % (e.g. 15.00, 16.00, 13.00)
+        //   x=364: Tasa
+        //   x=433-441: Comisión Acreditada value  ($ sign at x=388)
+        //   x=524: Comisión Descontada (always 0 here)
+        // Each record spans ~3 PDF lines: [main data line] [name continuation] [RC RT Póliza End]
+        // Strategy: group by main data line Y, collect Póliza from sub-line ~6-15px below
+        function extractPrevisora(words) {
+            const rows = [];
+            if (!words || !words.length) return rows;
+
+            function parseCO(s) {
+                s = String(s || '').trim().replace(/[,$]/g, '').replace(/\s/g, '');
+                if (!s || s === '-') return 0;
+                if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
+                if ((s.match(/\./g) || []).length > 1) return parseFloat(s.replace(/\./g, '')) || 0;
+                const m = s.match(/^(-?\d+)\.(\d{1,3})$/);
+                if (m && Math.abs(m[1]).toString().length >= 2) return parseFloat(m[1] + '.' + m[2]) || 0;
+                return parseFloat(s) || 0;
+            }
+            function isNum(s) { return /^-?[\d.,]+$/.test(String(s || '').trim()); }
+
+            // Group all words by rounded Y
+            const byY = {};
+            for (const w of words) {
+                const yk = Math.round(w.y / 3) * 3;
+                if (!byY[yk]) byY[yk] = [];
+                byY[yk].push(w);
+            }
+            const allYs = Object.keys(byY).map(Number).sort((a, b) => a - b);
+
+            // Main data lines: contain the Pje value (15.00, 16.00, 13.00) at x≈324
+            // and Prima Cobrada at x≈245-285 — identify by having both a $ sign at ~245 AND a % value at ~320-330
+            const dataYs = allYs.filter(y => {
+                if (y < 160) return false; // skip header area
+                const ws = byY[y];
+                const hasDollar = ws.some(w => w.x >= 240 && w.x <= 260 && w.str === '$');
+                const hasPje = ws.some(w => w.x >= 315 && w.x <= 340 && /^\d{1,3}(\.\d+)?$/.test(w.str));
+                return hasDollar && hasPje;
+            });
+
+            for (let di = 0; di < dataYs.length; di++) {
+                const dy = dataYs[di];
+                // Collect all words within dy and the next ~30px (covers the 3-line record)
+                const blockWords = allYs
+                    .filter(y => y >= dy - 3 && y <= dy + 30)
+                    .flatMap(y => byY[y]);
+
+                // Prima Cobrada: numeric at x≈245-290 (the value line, can be on dy or dy+3)
+                const primaWords = blockWords.filter(w => w.x >= 245 && w.x <= 295 && isNum(w.str) && w.str !== '$');
+                const primaStr = primaWords.length ? primaWords[0].str : '0';
+                const prima = parseCO(primaStr);
+
+                // Pje: at x≈315-340
+                const pjeWords = blockWords.filter(w => w.x >= 315 && w.x <= 345 && /^\d{1,3}(\.\d+)?$/.test(w.str));
+                const pje = pjeWords.length ? parseCO(pjeWords[0].str) : 0;
+
+                // Comisión Acreditada: at x≈425-470  (right of the $ at x=388)
+                const comWords = blockWords.filter(w => w.x >= 420 && w.x <= 475 && isNum(w.str) && w.str !== '$');
+                const comision = comWords.length ? parseCO(comWords[0].str) : 0;
+
+                if (!prima && !comision) continue;
+
+                // Poliza: numeric at x≈44-80 (sub-line: "90 3 1007076 0")  — choose the longest number
+                const polizaWords = blockWords.filter(w => w.x >= 44 && w.x <= 82 && /^\d{4,}$/.test(w.str));
+                const poliza = polizaWords.length
+                    ? polizaWords.reduce((a, b) => b.str.length > a.str.length ? b : a).str
+                    : '';
+                if (!poliza) continue;
+
+                // Documento/Transaccion: numeric at x≈22-40 on the main line (the código, e.g. 1003192870)
+                const transWords = blockWords.filter(w => w.y >= dy - 3 && w.y <= dy + 3 && w.x >= 22 && w.x <= 44 && /^\d{6,}$/.test(w.str));
+                const documento = transWords.length ? transWords[0].str : '';
+
+                // Tomador: text at x≈130-250 (name continuation lines below the main line)
+                const tomWords = blockWords
+                    .filter(w => w.y >= dy + 3 && w.y <= dy + 22 && w.x >= 125 && w.x <= 260 && !/^\$|-?\d/.test(w.str))
+                    .sort((a, b) => a.x - b.x);
+                const tomador = tomWords.map(w => w.str).join(' ').trim();
+
+                const pct = prima ? (comision / prima) * 100 : pje;
+                rows.push({
+                    ramo: '',
+                    poliza: cleanPoliza(poliza),
+                    documento: cleanPoliza(documento),
+                    cuota: '', plan: '',
+                    tomador,
+                    fecha: '',
+                    valorPrima: Math.round(prima),
+                    pctComision: fmtPct(pct),
+                    valorComision: Math.round(comision)
+                });
+            }
+            return rows;
+        }
+
+        // ── QUÁLITAS (XLS) — Fecha Poliza Endoso Recibo Serie RegCtb CVE Asegurado Importe %Comis Comision ──
+        function extractQualitas(data) {
+            const rows = [];
+            if (!data || !data.length) return rows;
+            // Header at row with FECHA, PÓLIZA, COMISIÓN
+            const hdrIdx = findHeaderRow(data, ['F[EÉ]ECHA', 'P[OÓ]LIZA', 'COMISI[OÓ]N'], 15);
+            if (hdrIdx < 0) return rows;
+            const hdrs = Object.values(data[hdrIdx]).map(v => String(v || '').trim().toUpperCase());
+            const F = makeColFinder(hdrs);
+            const iFecha = F('FECHA');
+            const iPol = F('P[OÓ]LIZA');
+            const iEnd = F('ENDOSO');
+            const iRec = F('RECIBO');
+            const iAseg = F('ASEGURADO', 'CONCEPTO');
+            const iImp = F('IMPORTE', 'PRIMA');
+            const iPct = F('%\\s*COMIS');
+            const iCom = F('COMISI[OÓ]N');
+
+            for (let i = hdrIdx + 1; i < data.length; i++) {
+                const rawRow = Object.values(data[i] || {});
+                const v = rawRow.map(x => String(x || '').trim());
+                const polizaRaw = v[iPol >= 0 ? iPol : 2] || '';
+                // Skip blank póliza, sub-totals, saldo
+                if (!polizaRaw || polizaRaw === ' ' || /^(TOT|TOTAL|SALDO)/i.test(String(rawRow[8] || ''))) continue;
+                if (!/\d{5,}/.test(polizaRaw)) continue;
+                const prima = parseNum(String(rawRow[iImp >= 0 ? iImp : 9]).replace(/,/g, ''));
+                const comision = parseNum(String(rawRow[iCom >= 0 ? iCom : 11]).replace(/,/g, ''));
+                if (!prima && !comision) continue;
+                const pct = parseNum(String(rawRow[iPct >= 0 ? iPct : 10]).replace(/,/g, '.'));
+                rows.push({
+                    ramo: '',
+                    poliza: cleanPoliza(polizaRaw),
+                    documento: cleanPoliza(v[iRec >= 0 ? iRec : 4] || ''),
+                    cuota: v[iEnd >= 0 ? iEnd : 3] || '', plan: '',
+                    tomador: v[iAseg >= 0 ? iAseg : 8] || '',
+                    fecha: fmtDate(v[iFecha >= 0 ? iFecha : 1]),
+                    valorPrima: prima,
+                    pctComision: pct ? fmtPct(pct) : (prima ? fmtPct((comision / prima) * 100) : ''),
+                    valorComision: comision
+                });
+            }
+            return rows;
+        }
+
+        // ── SBS (XLS) — Fec Recibo RCial Poliza End Asegurado PrimaCobrada Pje Tasa Comision ──
+        function extractSBS(data) {
+            const rows = [];
+            if (!data || !data.length) return rows;
+            const hdrIdx = findHeaderRow(data, ['P[oó]liza', 'Prima', 'Comisi[oó]n'], 15);
+            if (hdrIdx < 0) return rows;
+            const hdrs = Object.values(data[hdrIdx]).map(v => String(v || ''));
+            const F = makeColFinder(hdrs);
+            const iFecha = F('Fec');
+            const iRec = F('Recibo');
+            const iRamo = F('Ramo|R\\.Cial');
+            const iPol = F('P[oó]liza');
+            const iDoc = F('Asegurado|Documento');
+            const iPrima = F('Prima Cobrada|Prima');
+            const iPje = F('Pje|Porcentaje|%');
+            const iCom = F('Comisi[oó]n|Acreditada');
+
+            const C_FECHA = iFecha >= 0 ? iFecha : 0;
+            const C_REC = iRec >= 0 ? iRec : 2;
+            const C_RAMO = iRamo >= 0 ? iRamo : 3;
+            const C_POL = iPol >= 0 ? iPol : 4;
+            const C_DOC = iDoc >= 0 ? iDoc : 7;
+            const C_PRIMA = iPrima >= 0 ? iPrima : 8;
+            const C_PJE = iPje >= 0 ? iPje : 9;
+            const C_COM = iCom >= 0 ? iCom : 11;
+
+            for (let i = hdrIdx + 1; i < data.length; i++) {
+                const v = Object.values(data[i] || {});
+                const polizaRaw = String(v[C_POL] || '').trim().replace(/\.0+$/, '');
+                if (!polizaRaw || !/\d{4,}/.test(polizaRaw)) continue;
+                if (/Total|Ramo|Nombre|MOVIMIENTOS/i.test(polizaRaw)) continue;
+                const prima = parseNum(v[C_PRIMA]);
+                const comision = parseNum(v[C_COM]);
+                if (!prima && !comision) continue;
+                const pct = Math.round(parseNum(String(v[C_PJE] || '')) * 10) / 10;
+                rows.push({
+                    ramo: String(v[C_RAMO] || '').trim(),
+                    poliza: cleanPoliza(polizaRaw),
+                    documento: String(v[C_REC] || '').trim().replace(/\.0+$/, ''),
+                    cuota: '', plan: '',
+                    tomador: String(v[C_DOC] || '').trim(),
+                    fecha: fmtDate(v[C_FECHA]),
+                    valorPrima: Math.round(prima),
+                    pctComision: fmtPct(pct),
+                    valorComision: Math.round(comision)
+                });
+            }
+            return rows;
+        }
+
+        // ── SOLIDARIA (XLSX) ──
+        // Uses readXLSXRaw → array-of-arrays (header:1). data[i][j] = column j (0-based).
+        // XLSX.js header:1 indices (confirmed by Node.js test — offset -1 vs openpyxl):
+        //   [0]=Fecha  [2]=Recibo  [4]=Ramo  [6]=Póliza  [7]=End.
+        //   [13]=Docum-Asegurado  [19]=Prima Cobrada  [22]=Tasa(%)  [25]=Comisión(valor)
+        // Header row at data index 14. Data rows from 15 onward.
+        // Section headers ("Macro Ramo") are at col[0], totals at col[40+].
+        function extractSolidaria(data) {
+            const rows = [];
+            if (!data || !data.length) return rows;
+
+            // Find header row: 'Póliza' at col 6
+            let hdrIdx = -1;
+            for (let i = 0; i < Math.min(data.length, 30); i++) {
+                const row = data[i] || [];
+                if (/^P[oó]liza$/i.test(String(row[6] || '').trim())) {
+                    hdrIdx = i;
+                    break;
+                }
+            }
+            if (hdrIdx < 0) return rows;
+
+            // Confirmed fixed column positions (XLSX.js header:1, 0-based)
+            const C_FECHA = 0;
+            const C_REC = 2;
+            const C_RAMO = 4;
+            const C_POL = 6;
+            const C_DOC = 13;
+            const C_PRIMA = 19;
+            const C_PCT = 22;
+            const C_COMIS = 25;
+
+            for (let i = hdrIdx + 1; i < data.length; i++) {
+                const row = data[i] || [];
+                // Skip section headers and totals
+                const col0 = String(row[0] || '').trim();
+                if (/Macro Ramo|Total Macro Ramo/i.test(col0)) continue;
+                // Skip empty rows
+                if (!row[C_POL] && !row[C_REC]) continue;
+
+                const polizaFull = String(row[C_POL] || '').trim();
+                if (!polizaFull || !/\d{4,}/.test(polizaFull)) continue;
+
+                const prima = parseNum(row[C_PRIMA]);
+                const comision = parseNum(row[C_COMIS]);
+                if (!prima && !comision) continue;
+
+                const pctRaw = parseNum(String(row[C_PCT] || ''));
+                const pct = Math.round(pctRaw * 10) / 10;
+
+                // Tomador: "NNN NOMBRE APELLIDO" → extract name part
+                const campoDoc = String(row[C_DOC] || '').trim();
+                const docMatch = campoDoc.match(/^(\d+)\s+(.+)$/);
+                const tomador = docMatch ? docMatch[2].trim() : campoDoc;
+
+                rows.push({
+                    ramo: String(row[C_RAMO] || '').trim(),
+                    poliza: cleanPoliza(polizaFull),
+                    documento: cleanPoliza(String(row[C_REC] || '').trim()),
+                    cuota: String(row[7] || '').trim(), plan: '', tomador,
+                    fecha: fmtDate(row[C_FECHA]),
+                    valorPrima: Math.round(prima),
+                    pctComision: fmtPct(pct),
+                    valorComision: Math.round(comision)
+                });
+            }
+            return rows;
+        }
+
+        // ── SURA (XLS) ──
+        // Confirmed cols: [1]Ramo [3]Póliza/Contrato [5]Documento [7]Período/plan [11]Asegurado
+        // [16]Valor Prima [19]% Pago [20]Valor Pago [27]fecha recaudo
+        function extractSura(data) {
+            const rows = [];
+            if (!data || !data.length) return rows;
+            const hdrIdx = findHeaderRow(data, ['P[oó]liza|Contrato', 'Ramo', 'Valor Prima|Prima'], 15);
+            if (hdrIdx < 0) return rows;
+            const hdrs = Object.values(data[hdrIdx]).map(v => String(v || ''));
+            const F = makeColFinder(hdrs);
+            const iRamo = F('Ramo') >= 0 ? F('Ramo') : 1;
+            const iP = F('P[oó]liza|Contrato') >= 0 ? F('P[oó]liza|Contrato') : 3;
+            const iD = F('Documento|Recibo') >= 0 ? F('Documento|Recibo') : 5;
+            const iPlan = F('Período|Plan|plan') >= 0 ? F('Período|Plan|plan') : 7;
+            const iAf = F('Asegurado|Tomador|Afiliado|Nombre') >= 0 ? F('Asegurado|Tomador|Afiliado|Nombre') : 11;
+            const iPv = F('Valor Prima|Prima') >= 0 ? F('Valor Prima|Prima') : 16;
+            const iPp = F('% Pago|Comisi[oó]n %|Pje|Porcentaje') >= 0 ? F('% Pago|Comisi[oó]n %|Pje|Porcentaje') : 19;
+            const iVp = F('Valor Pago|Valor Comisi[oó]n|Comisi[oó]n') >= 0 ? F('Valor Pago|Valor Comisi[oó]n|Comisi[oó]n') : 20;
+            const iFecha = F('fecha recaudo|Fecha') >= 0 ? F('fecha recaudo|Fecha') : 27;
+
+            for (let i = hdrIdx + 1; i < data.length; i++) {
+                const rawRow = Object.values(data[i] || {});
+                const v = rawRow.map(x => String(x || '').trim());
+                const polizaStr = v[iP] || '';
+                if (!polizaStr || !/\d/.test(polizaStr)) continue;
+                if (/Total|Ramo|Nombre/i.test(polizaStr)) continue;
+                const prima = parseNum(rawRow[iPv]);
+                const comision = parseNum(rawRow[iVp]);
+                if (!prima && !comision) continue;
+                const pct = parseNum(v[iPp]);
+                rows.push({
+                    ramo: v[iRamo] || '',
+                    poliza: cleanPoliza(polizaStr),
+                    documento: cleanPoliza(v[iD] || ''),
+                    cuota: v[iPlan] || '', plan: '',
+                    tomador: v[iAf] || '',
+                    fecha: fmtDate(rawRow[iFecha]),
+                    valorPrima: prima,
+                    pctComision: pct ? fmtPct(pct) : '',
+                    valorComision: comision
+                });
+            }
+            return rows;
+        }
+
+        // ── SEGUROS DEL ESTADO (PDF columnar) ──
+        function extractEstado(words) {
+            const rows = [];
+            if (!words || !words.length) return rows;
+            const COL = {
+                recibo: [84, 127],
+                ramo: [127, 200],
+                poliza: [197, 262],
+                docum: [262, 320],
+                asegurado: [318, 432],
+                prima: [432, 491],
+                pje: [491, 530],
+                comision: [562, 635],
+            };
+            function getCol(x) {
+                for (const [name, [x0, x1]] of Object.entries(COL)) { if (x >= x0 && x < x1) return name; }
+                return null;
+            }
+            function parseCO(s) {
+                s = String(s).trim().replace(/%/g, '').replace(/\s/g, '');
+                if (!s) return 0;
+                if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
+                if ((s.match(/\./g) || []).length > 1) return parseFloat(s.replace(/\./g, '')) || 0;
+                const m = s.match(/^(\d+)\.(\d{1,3})$/);
+                if (m && m[1].length >= 2) return parseFloat(m[1] + m[2]) || 0;
+                return parseFloat(s) || 0;
+            }
+            function isNum(s) { return /^[\d.,]+%?$/.test(s); }
+            const byY = {};
+            for (const w of words) {
+                const yk = Math.round(w.y / 3) * 3;
+                if (!byY[yk]) byY[yk] = [];
+                byY[yk].push(w);
+            }
+            const allYs = Object.keys(byY).map(Number).sort((a, b) => a - b);
+            const dateRe = /^\d{2}\/\d{2}\/\d{4}$/;
+            const dataYs = allYs.filter(y => byY[y].some(w => dateRe.test(w.str)) && y > 80);
+            for (let di = 0; di < dataYs.length; di++) {
+                const dy = dataYs[di];
+                const prevDy = di > 0 ? dataYs[di - 1] : 0;
+                const yStart = di > 0 ? Math.floor((prevDy + dy) / 2) + 1 : 0;
+                const yEnd = dy + 18;
+                const blockWords = allYs.filter(y => y >= yStart && y <= yEnd).flatMap(y => byY[y]);
+                const cols = {};
+                for (const w of blockWords) {
+                    const col = getCol(w.x);
+                    if (!col) continue;
+                    if (!cols[col]) cols[col] = [];
+                    cols[col].push(w);
+                }
+                const atDy = col => (cols[col] || []).filter(w => {
+                    const yk = Math.round(w.y / 3) * 3;
+                    return Math.abs(yk - dy) <= 3;
+                });
+                const recibo = (atDy('recibo').find(w => /^\d+$/.test(w.str)) || {}).str || '';
+                const poliza = (atDy('poliza').find(w => /^\d+$/.test(w.str)) || {}).str || '';
+                if (!poliza) continue;
+                // Fecha from the date token in this line
+                const fechaToken = (byY[dy] || []).find(w => dateRe.test(w.str));
+                const fecha = fechaToken ? fechaToken.str : '';
+                const ramoWords = (cols.ramo || []).filter(w => !isNum(w.str)).sort((a, b) => a.y - b.y);
+                const ramoDedup = [];
+                for (const w of ramoWords) {
+                    if (!ramoDedup.length || ramoDedup[ramoDedup.length - 1] !== w.str) ramoDedup.push(w.str);
+                }
+                const ramo = ramoDedup.join(' ');
+                const asegWords = (cols.asegurado || []).filter(w => !isNum(w.str)).sort((a, b) => a.y - b.y);
+                const docTextWords = (cols.docum || []).filter(w => !isNum(w.str) && /[A-Za-záéíóúñÁÉÍÓÚÑ]/.test(w.str)).sort((a, b) => a.y - b.y);
+                const allAseg = [...asegWords, ...docTextWords].sort((a, b) => a.y - b.y);
+                const asegurado = allAseg.map(w => w.str).join(' ');
+                const primaStr = (atDy('prima').find(w => isNum(w.str)) || {}).str || '0';
+                const pjeStr = (atDy('pje').find(w => isNum(w.str)) || {}).str || '0';
+                const comStr = (atDy('comision').find(w => isNum(w.str)) || {}).str || '0';
+                const prima = parseCO(primaStr), pje = parseCO(pjeStr), comision = parseCO(comStr);
+                if (!prima && !comision) continue;
+                const pct = prima ? (comision / prima) * 100 : pje;
+                rows.push({
+                    ramo, poliza, documento: recibo, cuota: '', plan: '',
+                    tomador: asegurado, fecha,
+                    valorPrima: Math.round(prima),
+                    pctComision: fmtPct(pct),
+                    valorComision: Math.round(comision)
+                });
+            }
+            return rows;
+        }
+
+        // ── ZÜRICH (XLSX) ──
+        // Confirmed: rows 1-3 are data, row 4 empty, row 5 is a "Total" summary row (no poliza)
+        // Poliza=[2], Clasificacion=[1], %Comision=[5], NombreTomador=[7], FechaEmision=[10]
+        // Valor Recaudado=[col17=Directa Prima COP], Valor_Comisión_a_Pagar=[col23]
+        // Include ALL rows regardless of sign (negatives = reversals)
+        function extractZurich(data) {
+            const rows = [];
+            if (!data || !data.length) return rows;
+            const hdrs = Object.values(data[0] || {}).map(v => String(v || '').replace(/\xa0/g, ' ').trim());
+            const F = makeColFinder(hdrs);
+            const C_POL = F('Poliza', 'Póliza') >= 0 ? F('Poliza', 'Póliza') : 2;
+            const C_RAMO = F('Clasificaci[oó]n') >= 0 ? F('Clasificaci[oó]n') : 1;
+            const C_TOM = F('Nombre.*Tomador', 'Tomador') >= 0 ? F('Nombre.*Tomador', 'Tomador') : 7;
+            const C_PCT = F('Comisi[oó]n Porcentaje', '% Comis', 'Porcentaje') >= 0 ? F('Comisi[oó]n Porcentaje', '% Comis', 'Porcentaje') : 5;
+            const C_FECHA = F('Fecha de emisi[oó]n', 'Fecha Inicio') >= 0 ? F('Fecha de emisi[oó]n', 'Fecha Inicio') : 10;
+            const C_PRIMA = F('Directa.*Prima COP', 'Valor Recaudado', 'VALOR_RECUD', 'Recaudo') >= 0
+                ? F('Directa.*Prima COP', 'Valor Recaudado', 'VALOR_RECUD', 'Recaudo') : 17;
+            const C_COM = F('Valor_Comisi[oó]n', 'Comision.*Pagar', 'Comisi[oó]n a Pagar') >= 0
+                ? F('Valor_Comisi[oó]n', 'Comision.*Pagar', 'Comisi[oó]n a Pagar') : 23;
+
+            for (let i = 1; i < data.length; i++) {
+                const rawRow = Object.values(data[i] || {});
+                const v = rawRow.map(x => String(x || '').trim());
+                const polizaRaw = v[C_POL] || '';
+                // Must have a valid poliza (numeric, 5+ digits) — skips empty row4 and total row5
+                if (!polizaRaw || !/\d{5,}/.test(polizaRaw)) continue;
+                if (/Total|Nombre/i.test(polizaRaw)) continue;
+                const prima = parseNum(rawRow[C_PRIMA]);
+                const comision = parseNum(rawRow[C_COM]);
+                // Include even if prima=0 as long as comision has a value (or vice versa)
+                if (prima === 0 && comision === 0) continue;
+                const pctRaw = String(rawRow[C_PCT] || '').replace(',', '.');
+                const pct = parseFloat(pctRaw) || (prima && comision ? (comision / prima) * 100 : 0);
+                rows.push({
+                    ramo: v[C_RAMO] || '',
+                    poliza: cleanPoliza(polizaRaw),
+                    documento: '', cuota: '', plan: '',
+                    tomador: v[C_TOM] || '',
+                    fecha: fmtDate(v[C_FECHA]),
+                    valorPrima: prima,
+                    pctComision: fmtPct(pct),
+                    valorComision: comision
+                });
+            }
+            return rows;
+        }
+
+        // ─── File reading ─────────────────────────────────────────────────────────────
+        function readAsArrayBuffer(file) {
+            return new Promise((res, rej) => {
+                const r = new FileReader();
+                r.onload = e => res(e.target.result);
+                r.onerror = rej;
+                r.readAsArrayBuffer(file);
+            });
+        }
+
+        async function readXLSX(file, sheetHint) {
+            const ab = await readAsArrayBuffer(file);
+            const wb = XLSX.read(ab, { type: 'array', cellText: false, cellDates: true });
+            let sheetName = sheetHint
+                ? wb.SheetNames.find(n => new RegExp(sheetHint, 'i').test(n))
+                : null;
+            if (!sheetName) sheetName = wb.SheetNames[0];
+            return XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '', raw: true });
+        }
+
+        // readXLSXRaw: returns array-of-arrays (header:1), preserving ALL column positions
+        // Required for sparse sheets where the first row header has many empty cells (e.g. Solidaria)
+        // so that data[i][j] always refers to column j regardless of sheet sparsity.
+        async function readXLSXRaw(file, sheetHint) {
+            const ab = await readAsArrayBuffer(file);
+            const wb = XLSX.read(ab, { type: 'array', cellText: false, cellDates: true });
+            let sheetName = sheetHint
+                ? wb.SheetNames.find(n => new RegExp(sheetHint, 'i').test(n))
+                : null;
+            if (!sheetName) sheetName = wb.SheetNames[0];
+            return XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '', raw: true });
+        }
+
+        async function readPDFColumnar(file) {
+            const ab = await readAsArrayBuffer(file);
+            const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+            const allWords = [];
+            for (let p = 1; p <= pdf.numPages; p++) {
+                const page = await pdf.getPage(p);
+                const content = await page.getTextContent();
+                const vp = page.getViewport({ scale: 1 });
+                for (const item of content.items) {
+                    if (!item.str || !item.str.trim()) continue;
+                    const sx = item.transform[4];
+                    const sy = vp.height - item.transform[5];
+                    allWords.push({ x: sx, y: sy, str: item.str.trim(), page: p });
+                }
+            }
+            return allWords;
+        }
+
+        async function readPDF(file) {
+            const ab = await readAsArrayBuffer(file);
+            const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+            let fullText = '';
+            for (let p = 1; p <= pdf.numPages; p++) {
+                const page = await pdf.getPage(p);
+                const content = await page.getTextContent();
+                const yMap = {};
+                for (const item of content.items) {
+                    const y = Math.round(item.transform[5]);
+                    if (!yMap[y]) yMap[y] = [];
+                    yMap[y].push({ x: item.transform[4], str: item.str });
+                }
+                const sortedYs = Object.keys(yMap).map(Number).sort((a, b) => b - a);
+                for (const y of sortedYs) {
+                    const sorted = yMap[y].sort((a, b) => a.x - b.x);
+                    fullText += sorted.map(i => i.str).join('  ') + '\n';
+                }
+            }
+            return fullText;
+        }
+
+        // ─── Process one file ─────────────────────────────────────────────────────────
+        async function processOne(fd, idx) {
+            const { file } = fd;
+            const name = file.name;
+            const ext = name.split('.').pop().toLowerCase();
+            const co = detectCompany(name);
+            const statusEl = document.getElementById(`fstatus-${idx}`);
+            const rowEl = document.getElementById(`frow-${idx}`);
+            if (statusEl) statusEl.textContent = '⏳ procesando…';
+            if (rowEl) rowEl.className = 'file-row processing';
+            if (!co) {
+                log(`⚠ ${name}: no se reconoce la compañía`, 'warn');
+                if (statusEl) statusEl.textContent = '⚠ sin regla';
+                return [];
+            }
+            log(`→ ${name}  [${co.label}]`, 'info');
+            try {
+                let rawData;
+                if (ext === 'pdf') {
+                    rawData = (co.key === 'estado' || co.key === 'previsora')
+                        ? await readPDFColumnar(file)
+                        : await readPDF(file);
+                } else if (ext === 'xlsx') {
+                    const hint = co.key === 'mundial' ? 'Detalle' : null;
+                    // Solidaria has a sparse header row (col 0 contains report title, not column headers)
+                    // which causes sheet_to_json to mis-map columns. Use header:1 (array-of-arrays) instead.
+                    rawData = co.key === 'solidaria'
+                        ? await readXLSXRaw(file)
+                        : await readXLSX(file, hint);
+                } else if (ext === 'xls') {
+                    rawData = await readXLSX(file);
+                } else if (ext === 'csv') {
+                    const text = await file.text();
+                    const wb = XLSX.read(text, { type: 'string' });
+                    rawData = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+                } else {
+                    throw new Error('Formato no soportado: ' + ext);
+                }
+                const rows = co.extract(rawData);
+                const tagged = rows.map(r => ({ ...r, compania: co.label }));
+                if (statusEl) statusEl.textContent = `✓ ${tagged.length} reg.`;
+                if (rowEl) rowEl.className = 'file-row ok';
+                log(`✓ ${name}: ${tagged.length} registros extraídos`, 'ok');
+                return tagged;
+            } catch (e) {
+                if (statusEl) statusEl.textContent = '✗ error';
+                if (rowEl) rowEl.className = 'file-row err';
+                log(`✗ ${name}: ${e.message}`, 'err');
+                console.error(e);
+                return [];
+            }
+        }
+
+        // ─── Main process ─────────────────────────────────────────────────────────────
+        document.getElementById('processBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('processBtn');
+            btn.disabled = true;
+            btn.textContent = 'Procesando…';
+            document.getElementById('logBox').innerHTML = '';
+            document.getElementById('logBox').style.display = 'block';
+            document.getElementById('resultsSection').style.display = 'none';
+            document.getElementById('progressTrack').style.display = 'block';
+            document.getElementById('progressLabel').style.display = 'inline';
+
+            const total = filesData.length;
+            let done = 0;
+            // Process in parallel batches of 3
+            const allExtracted = [];
+            const BATCH = 3;
+            for (let i = 0; i < filesData.length; i += BATCH) {
+                const batch = filesData.slice(i, i + BATCH);
+                const results = await Promise.allSettled(batch.map((fd, bi) => processOne(fd, i + bi)));
+                for (const r of results) {
+                    if (r.status === 'fulfilled') allExtracted.push(...r.value);
+                }
+                done += batch.length;
+                document.getElementById('progressLabel').textContent = `${Math.min(done, total)} / ${total}`;
+                document.getElementById('progressFill').style.width = Math.round((done / total) * 100) + '%';
+            }
+
+            const clean = allExtracted.filter(r => r.poliza && String(r.poliza).trim().length > 0);
+            log(`\n✓ Finalizado: ${clean.length} registros válidos de ${total} archivo(s)`, 'ok');
+            allResults = clean;
+            filteredResults = [...clean];
+            renderResults(clean);
+            btn.disabled = false;
+            btn.textContent = 'Procesar archivos';
+            document.getElementById('progressTrack').style.display = 'none';
+            document.getElementById('progressLabel').style.display = 'none';
+            document.getElementById('progressFill').style.width = '0%';
+        });
+
+        // ─── Filter & sort ────────────────────────────────────────────────────────────
+        function applyFilter() {
+            const txt = document.getElementById('filterText').value.toLowerCase();
+            const co = document.getElementById('filterCompany').value;
+            const sign = document.getElementById('filterSign').value;
+            filteredResults = allResults.filter(r => {
+                if (co && r.compania !== co) return false;
+                if (sign === 'pos' && (r.valorComision || 0) < 0) return false;
+                if (sign === 'neg' && (r.valorComision || 0) >= 0) return false;
+                if (txt) {
+                    const hay = [r.tomador, r.poliza, r.ramo, r.compania, r.documento].join(' ').toLowerCase();
+                    if (!hay.includes(txt)) return false;
+                }
+                return true;
+            });
+            renderTable(filteredResults);
+        }
+
+        function sortTable(col) {
+            if (sortState.col === col) { sortState.dir *= -1; }
+            else { sortState.col = col; sortState.dir = 1; }
+            const d = sortState.dir;
+            filteredResults.sort((a, b) => {
+                const va = a[col] ?? '', vb = b[col] ?? '';
+                if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * d;
+                return String(va).localeCompare(String(vb), 'es') * d;
+            });
+            // Update header arrows
+            document.querySelectorAll('thead th').forEach(th => {
+                th.classList.remove('sorted');
+                th.querySelector('.sort-icon').textContent = '↕';
+            });
+            const ths = document.querySelectorAll('thead th');
+            const cols = ['compania', 'ramo', 'poliza', 'documento', 'fecha', 'tomador', 'valorPrima', 'pctComision', 'valorComision'];
+            const ci = cols.indexOf(col);
+            if (ci >= 0 && ths[ci]) {
+                ths[ci].classList.add('sorted');
+                ths[ci].querySelector('.sort-icon').textContent = d > 0 ? '↑' : '↓';
+            }
+            renderTable(filteredResults);
+        }
+
+        // ─── Render results ───────────────────────────────────────────────────────────
+        function renderResults(rows) {
+            const sec = document.getElementById('resultsSection');
+            sec.style.display = 'block';
+
+            const companias = new Set(rows.map(r => r.compania)).size;
+            const polizas = new Set(rows.map(r => r.poliza)).size;
+            const totalCom = rows.reduce((s, r) => s + (r.valorComision || 0), 0);
+
+            document.getElementById('statRegistros').textContent = rows.length.toLocaleString('es-CO');
+            document.getElementById('statCompanias').textContent = companias;
+            document.getElementById('statPolizas').textContent = polizas.toLocaleString('es-CO');
+            document.getElementById('statComision').textContent = fmtCurrency(totalCom);
+
+            // Populate company filter
+            const sel = document.getElementById('filterCompany');
+            const coList = [...new Set(rows.map(r => r.compania))].sort();
+            sel.innerHTML = '<option value="">Todas las compañías</option>';
+            coList.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c; opt.textContent = c;
+                sel.appendChild(opt);
+            });
+
+            // Legend
+            const legend = document.getElementById('companyLegend');
+            const coGroups = {};
+            for (const r of rows) coGroups[r.compania] = (coGroups[r.compania] || 0) + 1;
+            legend.innerHTML = Object.entries(coGroups).sort((a, b) => b[1] - a[1])
+                .map(([co, n]) => `<span class="legend-item"><span>${n}</span>${co}</span>`).join('');
+
+            renderTable(rows);
+        }
+
+        function renderTable(rows) {
+            document.getElementById('filterCount').textContent =
+                rows.length !== allResults.length ? `${rows.length} de ${allResults.length}` : `${rows.length} registros`;
+
+            const tbody = document.getElementById('previewBody');
+            tbody.innerHTML = '';
+            const preview = rows.slice(0, 100);
+            if (!preview.length) {
+                tbody.innerHTML = '<tr><td colspan="9" class="empty-state">No se encontraron registros con los filtros aplicados</td></tr>';
+                document.getElementById('tableFooterTotals').innerHTML = '';
+                document.getElementById('tableFooter').textContent = '';
+                return;
+            }
+            const frag = document.createDocumentFragment();
+            for (const r of preview) {
+                const tr = document.createElement('tr');
+                const isNeg = (r.valorComision || 0) < 0;
+                tr.innerHTML = `
+      <td><span class="co-pill">${r.compania || ''}</span></td>
+      <td>${r.ramo || ''}</td>
+      <td class="td-right td-mono">${r.poliza || ''}</td>
+      <td class="td-mono">${r.documento || ''}</td>
+      <td class="td-mono" style="font-size:11px;color:var(--text3)">${r.fecha || ''}</td>
+      <td style="max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${(r.tomador || '').replace(/"/g, '')}">${r.tomador || ''}</td>
+      <td class="td-right td-mono">${fmtNum(r.valorPrima)}</td>
+      <td class="td-right td-mono">${r.pctComision || ''}</td>
+      <td class="td-right td-mono ${isNeg ? 'td-neg' : 'td-pos'}">${fmtNum(r.valorComision)}</td>`;
+                frag.appendChild(tr);
+            }
+            tbody.appendChild(frag);
+
+            // Totals row
+            const totalPrima = rows.reduce((s, r) => s + (r.valorPrima || 0), 0);
+            const totalCom = rows.reduce((s, r) => s + (r.valorComision || 0), 0);
+            const tfoot = document.getElementById('tableFooterTotals');
+            tfoot.innerHTML = `<tr class="totals-row">
+    <td colspan="6" style="text-align:right;font-size:11px;opacity:.7">TOTALES (${rows.length} registros)</td>
+    <td class="td-right">${fmtNum(totalPrima)}</td>
+    <td></td>
+    <td class="td-right">${fmtNum(totalCom)}</td>
+  </tr>`;
+
+            document.getElementById('tableFooter').textContent =
+                `Mostrando ${preview.length} de ${rows.length} registros${rows.length > 100 ? ' — exportar para ver todos' : ''}.`;
+        }
+
+        // ─── CSV & XLSX builders ──────────────────────────────────────────────────────
+        const FIELDS = ['ramo', 'poliza', 'documento', 'cuota', 'plan', 'fecha', 'tomador', 'valorPrima', 'pctComision', 'valorComision', 'compania'];
+        const HEADERS = ['Ramo', 'Poliza', 'Documento', 'Cuota', 'Plan', 'Fecha', 'Tomador', 'Valor Prima', '% Comision', 'Valor Comision', 'Compania'];
+        const NUM_FIELDS = new Set(['valorPrima', 'valorComision']);
+
+        function buildCSV(rows) {
+            const escapeVal = (v, field) => {
+                if (v === null || v === undefined || v === '') return '""';
+                if (NUM_FIELDS.has(field)) {
+                    const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[^0-9.\-]/g, ''));
+                    return isNaN(n) ? `"${String(v).replace(/"/g, '""')}"` : String(n);
+                }
+                return `"${String(v).replace(/"/g, '""')}"`;
+            };
+            const lines = [HEADERS.join(',')];
+            for (const r of rows) lines.push(FIELDS.map(f => escapeVal(r[f], f)).join(','));
+            return '\uFEFF' + lines.join('\r\n');
+        }
+
+        function buildXLSX(rows, title = 'Comisiones') {
+            const wsData = [HEADERS, ...rows.map(r => FIELDS.map(f => {
+                if (NUM_FIELDS.has(f)) return typeof r[f] === 'number' ? r[f] : parseFloat(String(r[f] || '').replace(/[^0-9.\-]/g, '')) || 0;
+                return r[f] || '';
+            }))];
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(wsData);
+            ws['!cols'] = HEADERS.map((_, i) => ({ wch: [10, 10, 12, 6, 6, 10, 30, 12, 8, 14, 12][i] || 12 }));
+            XLSX.utils.book_append_sheet(wb, ws, title.slice(0, 31));
+            return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        }
+
+        function safeFileName(s) {
+            return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_\-]/g, '');
+        }
+
+        function triggerDownload(data, filename, mime) {
+            const blob = new Blob([data], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click();
+            document.body.removeChild(a); URL.revokeObjectURL(url);
+        }
+
+        function toggleExportMenu() {
+            document.getElementById('exportDropdown').classList.toggle('open');
+        }
+
+        document.addEventListener('click', e => {
+            if (!document.getElementById('exportMenu').contains(e.target)) {
+                document.getElementById('exportDropdown').classList.remove('open');
+            }
+        });
+
+        function exportAction(type) {
+            document.getElementById('exportDropdown').classList.remove('open');
+            const rows = filteredResults.length ? filteredResults : allResults;
+            if (!rows.length) return;
+            const date = new Date().toISOString().slice(0, 10);
+
+            if (type === 'csv-all') {
+                triggerDownload(buildCSV(rows), `comisiones_${date}.csv`, 'text/csv;charset=utf-8');
+            } else if (type === 'csv-split') {
+                const byCompany = {};
+                for (const r of rows) (byCompany[r.compania] ||= []).push(r);
+                Object.entries(byCompany).forEach(([co, rs], idx) => {
+                    setTimeout(() => {
+                        triggerDownload(buildCSV(rs), `comisiones_${safeFileName(co)}_${date}.csv`, 'text/csv;charset=utf-8');
+                    }, idx * 350);
+                });
+            } else if (type === 'xlsx-all') {
+                const data = buildXLSX(rows, 'Comisiones');
+                triggerDownload(data, `comisiones_${date}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            } else if (type === 'xlsx-split') {
+                const byCompany = {};
+                for (const r of rows) (byCompany[r.compania] ||= []).push(r);
+                const wb = XLSX.utils.book_new();
+                for (const [co, rs] of Object.entries(byCompany)) {
+                    const wsData = [HEADERS, ...rs.map(r => FIELDS.map(f => {
+                        if (NUM_FIELDS.has(f)) return typeof r[f] === 'number' ? r[f] : parseFloat(String(r[f] || '').replace(/[^0-9.\-]/g, '')) || 0;
+                        return r[f] || '';
+                    }))];
+                    const ws = XLSX.utils.aoa_to_sheet(wsData);
+                    ws['!cols'] = HEADERS.map((_, i) => ({ wch: [10, 10, 12, 6, 6, 10, 30, 12, 8, 14, 12][i] || 12 }));
+                    XLSX.utils.book_append_sheet(wb, ws, safeFileName(co).slice(0, 31));
+                }
+                const data = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+                triggerDownload(data, `comisiones_por_compania_${date}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            }
+        }
+
+        document.getElementById('copyBtn').addEventListener('click', () => {
+            const rows = filteredResults.length ? filteredResults : allResults;
+            navigator.clipboard.writeText(buildCSV(rows)).then(() => {
+                const btn = document.getElementById('copyBtn');
+                btn.textContent = '✓ Copiado';
+                setTimeout(() => { btn.textContent = 'Copiar CSV'; }, 2000);
+            });
+        });
+
+        // ─── Clear ────────────────────────────────────────────────────────────────────
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            filesData = []; allResults = []; filteredResults = [];
+            renderFiles(); updateActionBar();
+            document.getElementById('logBox').style.display = 'none';
+            document.getElementById('logBox').innerHTML = '';
+            document.getElementById('resultsSection').style.display = 'none';
+            document.getElementById('fileInput').value = '';
+        });
+
+        // ─── File input ───────────────────────────────────────────────────────────────
+        function addFiles(newFiles) {
+            for (const f of newFiles) {
+                if (!filesData.find(x => x.file.name === f.name && x.file.size === f.size)) {
+                    filesData.push({ file: f });
+                }
+            }
+            renderFiles(); updateActionBar();
+        }
+
+        document.getElementById('fileInput').addEventListener('change', e => {
+            addFiles(Array.from(e.target.files));
+            e.target.value = '';
+        });
+
+        const dz = document.getElementById('dropZone');
+        dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+        dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+        dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); addFiles(Array.from(e.dataTransfer.files)); });
+
+        // ─── Render file list ─────────────────────────────────────────────────────────
+        function renderFiles() {
+            const list = document.getElementById('filesList');
+            const sec = document.getElementById('filesSection');
+            list.innerHTML = '';
+            if (!filesData.length) { sec.style.display = 'none'; return; }
+            sec.style.display = 'block';
+            filesData.forEach((fd, i) => {
+                const { file } = fd;
+                const ext = file.name.split('.').pop().toUpperCase();
+                const co = detectCompany(file.name);
+                const div = document.createElement('div');
+                div.className = 'file-row';
+                div.id = `frow-${i}`;
+                const size = file.size > 1024 * 1024
+                    ? (file.size / 1024 / 1024).toFixed(1) + 'MB'
+                    : Math.round(file.size / 1024) + 'KB';
+                div.innerHTML = `
+      <span class="file-ext">${ext}</span>
+      <span class="file-name" title="${file.name}">${file.name}</span>
+      <span style="font-size:10px;color:var(--text3);font-family:var(--mono);flex-shrink:0">${size}</span>
+      <span class="file-co${co ? '' : ' unknown'}">${co ? co.label : '? sin identificar'}</span>
+      <span class="file-status" id="fstatus-${i}"></span>
+      <button class="file-del" data-i="${i}" title="Quitar">×</button>`;
+                list.appendChild(div);
+            });
+            list.querySelectorAll('.file-del').forEach(btn => {
+                btn.addEventListener('click', e => {
+                    filesData.splice(parseInt(e.currentTarget.dataset.i), 1);
+                    renderFiles(); updateActionBar();
+                });
+            });
+        }
+
+        function updateActionBar() {
+            document.getElementById('processBtn').disabled = filesData.length === 0;
+            document.getElementById('clearBtn').style.display = filesData.length ? 'inline-flex' : 'none';
+        }
+    </script>
+</body>
+
+</html>
